@@ -1049,6 +1049,17 @@ pub enum Event<Address> {
         publish_timestamp: UnixTimestampMicros,
         execution_timestamp: UnixTimestampMicros,
     },
+    /// `user_address` paid the vault leader `shares_to_leader` shares as performance fee on their
+    /// gain from `fee_reference_nav_per_share` to `nav_per_share` (both USD/share).
+    ChargeVaultPerformanceFee {
+        vault_address: Address,
+        user_address: Address,
+        fee_reference_nav_per_share: PositiveDecimal,
+        nav_per_share: PositiveDecimal,
+        profit_share_percentage: u8,
+        shares_to_leader: PositiveDecimal,
+        execution_timestamp: UnixTimestampMicros,
+    },
 }
 
 impl<Address> Event<Address> {
@@ -1082,6 +1093,7 @@ impl<Address> Event<Address> {
             Self::ClaimReferralRewardsV1 { .. } => "Exchange/ClaimReferralRewardsV1",
             Self::ClaimReferralRewardsV2 { .. } => "Exchange/ClaimReferralRewardsV2",
             Self::CleanupUserMarketState { .. } => "Exchange/CleanupUserMarketState",
+            Self::ChargeVaultPerformanceFee { .. } => "Exchange/ChargeVaultPerformanceFee",
             Self::CloseDegenPosition { .. } => "Exchange/CloseDegenPosition",
             Self::DegenOpenQueued { .. } => "Exchange/DegenOpenQueued",
             Self::DegenCloseQueued { .. } => "Exchange/DegenCloseQueued",

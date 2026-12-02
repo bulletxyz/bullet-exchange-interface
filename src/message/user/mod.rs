@@ -192,7 +192,7 @@ define_enum! {
         ///
         /// Leaving a group — `group` set to the account's own address — is
         /// allowed for the account itself, a sub-account whose recorded master
-        /// is the sender, a vault the sender leads, and either admin. A delegate
+        /// is the sender, a vault the sender leads or its sub-account, and either admin. A delegate
         /// acts with its delegator's authority: on the delegator's own account
         /// and sub-accounts. A delegate of a vault may reset that vault; a
         /// delegate of the *leader* may not, since vault configuration is
@@ -317,7 +317,7 @@ define_enum! {
             amount: PositiveDecimal,
         } = 43,
 
-        /// Claim accumulated borrow/lend protocol fees.
+        /// Claim accumulated borrow/lend protocol fees (permissionless).
         ClaimBorrowLendFees {} = 44,
 
         /// Deposit to the iso insurance fund. Rejected: the fund is deprecated; kept for decoding.

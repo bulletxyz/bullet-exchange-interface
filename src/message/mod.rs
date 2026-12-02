@@ -36,7 +36,7 @@ define_enum! {
 
         /// Keeper operations requiring specific admin privileges.
         ///
-        /// Auth: Specific admin type (Pricing, Funding, Credits, FeeTier, Referrals)
+        /// Auth: Specific admin type (Pricing, Funding, Credits, FeeTier, Referrals, MarketStatus)
         Keeper(KeeperAction<Address>) = 2,
 
         /// Permissionless operations anyone can call.

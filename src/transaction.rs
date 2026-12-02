@@ -17,11 +17,12 @@ define_simple_type!(
     /// A 32-byte Warp route or recipient, encoded as 0x-prefixed hex in JSON.
     #[cfg_attr(feature = "schema", derive(sov_universal_wallet::UniversalWallet))]
     WarpBytes32(
-        #[serde(with = "crate::transaction::serde_hex_32")]
+        #[serde(with = "crate::transaction::serde_hex")]
         #[schemars(with = "String")]
         #[cfg_attr(feature = "schema", sov_wallet(display = "hex"))]
         [u8; 32]
-    ) + Copy + Debug
+    ) + Copy
+        + Debug
 );
 
 define_simple_type!(
@@ -29,11 +30,12 @@ define_simple_type!(
     /// Mirrors the runtime's `EthAddress = HexString<[u8; 20]>`.
     #[cfg_attr(feature = "schema", derive(sov_universal_wallet::UniversalWallet))]
     WarpBytes20(
-        #[serde(with = "crate::transaction::serde_hex_20")]
+        #[serde(with = "crate::transaction::serde_hex")]
         #[schemars(with = "String")]
         #[cfg_attr(feature = "schema", sov_wallet(display = "hex"))]
         [u8; 20]
-    ) + Copy + Debug
+    ) + Copy
+        + Debug
 );
 
 #[derive(
@@ -333,46 +335,23 @@ mod serde_token_id_bech32m {
     }
 }
 
-mod serde_hex_32 {
+mod serde_hex {
     use serde::{Deserialize, Deserializer, Serializer};
 
-    pub fn serialize<S>(bytes: &[u8; 32], serializer: S) -> Result<S::Ok, S::Error>
+    pub fn serialize<S, const N: usize>(bytes: &[u8; N], serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         serializer.serialize_str(&format!("0x{}", hex::encode(bytes)))
     }
 
-    pub fn deserialize<'de, D>(deserializer: D) -> Result<[u8; 32], D::Error>
+    pub fn deserialize<'de, D, const N: usize>(deserializer: D) -> Result<[u8; N], D::Error>
     where
         D: Deserializer<'de>,
     {
         let value = String::deserialize(deserializer)?;
         let value = value.strip_prefix("0x").unwrap_or(value.as_str());
-        let mut bytes = [0; 32];
-        hex::decode_to_slice(value, &mut bytes).map_err(serde::de::Error::custom)?;
-
-        Ok(bytes)
-    }
-}
-
-mod serde_hex_20 {
-    use serde::{Deserialize, Deserializer, Serializer};
-
-    pub fn serialize<S>(bytes: &[u8; 20], serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        serializer.serialize_str(&format!("0x{}", hex::encode(bytes)))
-    }
-
-    pub fn deserialize<'de, D>(deserializer: D) -> Result<[u8; 20], D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let value = String::deserialize(deserializer)?;
-        let value = value.strip_prefix("0x").unwrap_or(value.as_str());
-        let mut bytes = [0; 20];
+        let mut bytes = [0; N];
         hex::decode_to_slice(value, &mut bytes).map_err(serde::de::Error::custom)?;
 
         Ok(bytes)
@@ -414,6 +393,62 @@ mod serde_amount_decimal_string_opt {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn reserialize<T: serde::de::DeserializeOwned + serde::Serialize>(
+        json: &str,
+    ) -> Option<String> {
+        let value: T = serde_json::from_str(json).ok()?;
+        Some(serde_json::to_string(&value).unwrap())
+    }
+
+    #[test]
+    fn warp_bytes_hex_json() {
+        let (hex32, hex20) = ("ab".repeat(32), "cd".repeat(20));
+        let quoted = |hex: &str| format!("\"{hex}\"");
+        let prefixed = |hex: &str| format!("\"0x{hex}\"");
+        type Reserialize = fn(&str) -> Option<String>;
+        let cases: [(&str, Reserialize, String, Option<String>); 6] = [
+            (
+                "32 with 0x",
+                reserialize::<WarpBytes32>,
+                prefixed(&hex32),
+                Some(prefixed(&hex32)),
+            ),
+            (
+                "32 without 0x",
+                reserialize::<WarpBytes32>,
+                quoted(&hex32),
+                Some(prefixed(&hex32)),
+            ),
+            (
+                "32 given 20 bytes",
+                reserialize::<WarpBytes32>,
+                prefixed(&hex20),
+                None,
+            ),
+            (
+                "20 with 0x",
+                reserialize::<WarpBytes20>,
+                prefixed(&hex20),
+                Some(prefixed(&hex20)),
+            ),
+            (
+                "20 without 0x",
+                reserialize::<WarpBytes20>,
+                quoted(&hex20),
+                Some(prefixed(&hex20)),
+            ),
+            (
+                "20 given 32 bytes",
+                reserialize::<WarpBytes20>,
+                prefixed(&hex32),
+                None,
+            ),
+        ];
+        for (name, reserialize, json, expected) in cases {
+            assert_eq!(reserialize(&json), expected, "{name}");
+        }
+    }
 
     fn unsigned(chain_hash: &[u8; 32]) -> UnsignedTransaction {
         UnsignedTransaction {

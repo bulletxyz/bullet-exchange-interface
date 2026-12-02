@@ -1,7 +1,7 @@
 # Generated from the monorepo package manifest.
 [package]
 name = "bullet-exchange-interface"
-version = "0.16.5"
+version = "0.17.0"
 edition = "2024"
 license = "MIT"
 description = "Type definitions and message formats for the Bullet exchange protocol."
@@ -20,7 +20,7 @@ borsh = "1.5"
 serde = { version="1", features=["derive"] }
 strum = { version = "0.28", features = ["derive"] }
 thiserror = "2"
-rust_decimal = { version = "1.41", features = ["maths", "borsh"] }
+rust_decimal = { version = "1.41", features = ["maths", "borsh", "macros"] }
 schemars = { version = "1.2", features = ["rust_decimal1"] }
 hex = { version = "0.4", features = ["serde"] }
 bech32 = "0.12"

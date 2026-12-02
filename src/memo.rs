@@ -214,13 +214,14 @@ mod tests {
         assert_eq!(decode(&encode(&m)), Ok(m));
     }
 
-    /// As with an unknown market: the exchange refuses a depositor naming a pool, and
-    /// the operator records that refusal for recovery instead of paying the signer.
+    /// As with an unknown market: the exchange refuses a depositor naming a protocol admin
+    /// bucket, and the operator records that refusal for recovery instead of paying the signer.
     #[test]
-    fn a_usdc_pool_bucket_is_left_to_the_exchange() {
+    fn a_protocol_admin_bucket_is_left_to_the_exchange() {
         for balance in [
             BalanceBucket::UsdcBorrowLendPool,
             BalanceBucket::UsdcPnlPool,
+            BalanceBucket::UsdcInsuranceFund,
         ] {
             let m = memo(None, balance);
             assert_eq!(decode(&encode(&m)), Ok(m));

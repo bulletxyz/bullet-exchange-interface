@@ -8,7 +8,7 @@ pub use args::*;
 define_enum! {
     /// Vault management operations requiring vault leadership.
     ///
-    /// These operations can only be called by the vault leader (the address that created the vault).
+    /// These operations can only be called by the vault leader, except `ProcessWithdrawalQueue`.
     #[non_exhaustive]
     #[strum_discriminants(non_exhaustive)]
     enum VaultAction<Address> {
@@ -18,7 +18,7 @@ define_enum! {
             args: UpdateVaultConfigArgs,
         } = 0,
 
-        /// Process pending vault withdrawals.
+        /// Process pending vault withdrawals (permissionless).
         ProcessWithdrawalQueue { vault_address: Address } = 1,
 
         /// Whitelist a depositor for the vault.

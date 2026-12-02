@@ -13,8 +13,7 @@ define_enum! {
     ///
     /// These operations are typically called by automated keepers/bots
     /// and require specific admin types (Pricing, Funding, Credits,
-    /// FeeTier, Referrals). However, one can also update all admin
-    /// addresses with it.
+    /// FeeTier, Referrals, MarketStatus).
     #[non_exhaustive]
     #[strum_discriminants(non_exhaustive)]
     enum KeeperAction<Address> {
@@ -64,7 +63,7 @@ define_enum! {
             amount: PositiveDecimal,
         } = 21,
 
-        /// Add or remove trading credits for a list of users (CreditsAdmin)
+        /// Add or remove trading credits for a list of users (add: anyone, remove: CreditsAdmin)
         UpdateTradingCredits {
             args: Vec<TradingCreditsArgs<Address>>,
         } = 22,
@@ -95,12 +94,16 @@ define_enum! {
         } = 40,
         // Reserved: 41-49
 
-        // MarketStatusAdmin Operations (50-59) (Temporarily Pricing Admin)
+        // MarketStatusAdmin Operations (50-59)
         /// Allows for transitions between:
-        ///  Halted -> Active / PostOnly / CancelOnly
-        ///  Active => PostOnly / CancelOnly / Halted(Spot market only)
-        ///  PostOnly => Active / CancelOnly / Halted(Spot market only)
-        ///  CancelOnly => Active / PostOnly / Halted(Spot market only)
+        ///  Halted -> Active / PostOnly / CancelOnly / ReduceOnly
+        ///  Active => PostOnly / CancelOnly / ReduceOnly / Halted
+        ///  PostOnly => Active / CancelOnly / ReduceOnly / Halted
+        ///  CancelOnly => Active / PostOnly / ReduceOnly / Halted
+        ///  ReduceOnly => Active / PostOnly / CancelOnly / Halted
+        ///
+        /// ReduceOnly is for perp markets only. Halting a perp market settles it at its mark
+        /// price, which must be fresh.
         SetMarketsTradingStatus {
             args: Vec<SetMarketTradingStatusArgs>,
         } = 50,
