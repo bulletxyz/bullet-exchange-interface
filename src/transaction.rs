@@ -3,6 +3,7 @@
 use crate::{define_enum, define_simple_type, define_struct};
 
 pub mod bank;
+pub mod timelock;
 pub mod warp;
 
 /// The maxium size of each transaction.
@@ -11,6 +12,7 @@ pub const MAX_TX_SIZE: usize = 8000;
 /// Fix the Address type for this module.
 pub type ExchangeCall = crate::message::CallMessage<crate::address::Address>;
 pub type BankCall = bank::CallMessage<crate::address::Address>;
+pub type TimelockCall = timelock::CallMessage<crate::address::Address>;
 pub type WarpCall = warp::CallMessage<crate::address::Address>;
 
 define_simple_type!(
@@ -198,6 +200,7 @@ define_enum! {
     enum RuntimeCall {
         Bank(BankCall) = 2,
         Exchange(ExchangeCall) = 7,
+        Timelock(TimelockCall) = 9,
         Warp(WarpCall) = 15,
     }
 }

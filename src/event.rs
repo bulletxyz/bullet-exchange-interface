@@ -5,10 +5,29 @@ use crate::decimals::PositiveDecimal;
 use crate::time::UnixTimestampMicros;
 use crate::types::{
     AssetId, BalanceBucket, BorrowType, ClientOrderId, DegenMarketStatus, DegenSettleReason,
-    DegenUnfilledReason, FeeTier, MarketId, MarketTradingStatus, OrderId, OrderType, RepayType,
-    Side, TakeFromInsuranceFundReason, TradeId, TriggerDirection, TriggerOrderId,
-    TriggerPriceCondition, TwapId,
+    DegenUnfilledReason, FeeTier, MarginDiscount, MarketId, MarketTradingStatus, OrderId,
+    OrderType, RepayType, Side, TakeFromInsuranceFundReason, TradeId, TradingMode,
+    TriggerDirection, TriggerOrderId, TriggerPriceCondition, TwapId,
 };
+
+#[derive(
+    borsh::BorshDeserialize,
+    borsh::BorshSerialize,
+    serde::Serialize,
+    serde::Deserialize,
+    PartialEq,
+    Clone,
+    Debug,
+    schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum VaultDepositStage {
+    Released,
+    Minted {
+        amount_notional: PositiveDecimal,
+        shares: PositiveDecimal,
+    },
+}
 
 #[derive(
     borsh::BorshDeserialize,
@@ -906,8 +925,7 @@ pub enum Event<Address> {
         amount: PositiveDecimal,
         execution_timestamp: UnixTimestampMicros,
     },
-    /// Authoritative raw account image. The transaction envelope supplies
-    /// ordering and source identity.
+    /// Historical account image; no longer emitted. Kept so stored ledger events decode.
     AccountStateV1(AccountStateV1<Address>),
     /// A queued withdrawal was cancelled and its shares returned to the user's holding.
     /// `withdrawal_timestamp` is the time it was queued, which names it within the user's queue.
@@ -929,7 +947,7 @@ pub enum Event<Address> {
     },
     /// Trading credits moved between an account's cross balance and one of its iso balances. Both
     /// are claims on the PnL pool, so no tokens move and no `Transfer` is emitted for them. For a
-    /// degen entry (`Iso(market)` is the market's queue) the backing tokens do move into the
+    /// degen entry (`DegenQueue(market)`) the backing tokens do move into the
     /// market's custody, and back to the pool only with the credits that survive the position;
     /// the lost ones stay in custody for the vault.
     TransferTradingCredits {
@@ -1060,11 +1078,141 @@ pub enum Event<Address> {
         shares_to_leader: PositiveDecimal,
         execution_timestamp: UnixTimestampMicros,
     },
+    /// PnL and fee applied to a perp balance. Credits paying the fee are explicit because their
+    /// availability depends on the shared PnL pool; the remaining fee must move real collateral.
+    PerpPaymentSettled {
+        user_address: Address,
+        market_id: MarketId,
+        trading_mode: TradingMode,
+        market_trading_mode: TradingMode,
+        pnl: Decimal,
+        fee: Decimal,
+        fee_credits_used: PositiveDecimal,
+    },
+    PerpProfitSettled {
+        user_address: Address,
+        balance: BalanceBucket,
+        amount: PositiveDecimal,
+    },
+    PerpLedgerConfigured {
+        user_address: Address,
+        market_id: MarketId,
+        trading_mode: TradingMode,
+        max_leverage: u16,
+    },
+    UserMarginDiscountUpdated {
+        user_address: Address,
+        margin_discount: MarginDiscount,
+    },
+    /// A persistence boundary: scaled assets round down and liabilities round up here.
+    AccountCommitted { user_address: Address },
+    /// Supersedes `UpdateFundingRate`, anchoring the absolute funding accumulator once per market.
+    UpdateFundingRateV1 {
+        market_id: MarketId,
+        funding_rate: Decimal,
+        funding_accumulator: Decimal,
+        execution_timestamp: UnixTimestampMicros,
+    },
+    /// Supersedes `AdminRemoveTradingCredits`; the removed total does not determine which
+    /// silos were debited because credits that are a position's sole margin are protected.
+    AdminRemoveTradingCreditsV1 {
+        user_address: Address,
+        amount: PositiveDecimal,
+        bucket_debits: Vec<(BalanceBucket, PositiveDecimal)>,
+        execution_timestamp: UnixTimestampMicros,
+    },
+    /// Supersedes `SocialDeleverage`, adding the cross scope and pool-capped claims actually seized.
+    SocialDeleverageV1 {
+        user_address: Address,
+        equity: Decimal,
+        cross_in_scope: bool,
+        absorbed_markets: Vec<MarketId>,
+        seized_assets: Vec<(AssetId, Decimal)>,
+        unsettled_profit: PositiveDecimal,
+        trading_credits: PositiveDecimal,
+        execution_timestamp: UnixTimestampMicros,
+    },
+    TransferV1 {
+        from_address: Address,
+        to_address: Address,
+        from_balance: BalanceBucket,
+        to_balance: BalanceBucket,
+        asset_id: AssetId,
+        amount: PositiveDecimal,
+        fee: PositiveDecimal,
+        memo: String,
+        execution_timestamp: UnixTimestampMicros,
+    },
+    DepositVaultV1 {
+        vault_address: Address,
+        user_address: Address,
+        asset_id: AssetId,
+        amount: PositiveDecimal,
+        execution_timestamp: UnixTimestampMicros,
+        stage: VaultDepositStage,
+    },
+    ProcessWithdrawVaultV1 {
+        vault_address: Address,
+        user_address: Address,
+        shares: PositiveDecimal,
+        amount: PositiveDecimal,
+        asset_id: AssetId,
+        execution_timestamp: UnixTimestampMicros,
+        /// The vault buckets this one withdrawal drew on.
+        source_balances: Vec<(BalanceBucket, PositiveDecimal)>,
+        /// Set when the payout credited the depositor's exchange account; a delegate key is
+        /// paid to its wallet instead and gets none.
+        user_cash_credit: Option<PositiveDecimal>,
+    },
+    LiquidateBorrowLendLiabilityV1 {
+        liquidatee_address: Address,
+        liquidator_address: Address,
+        liability_asset_id: AssetId,
+        collateral_asset_id: AssetId,
+        liability_oracle_price: PositiveDecimal,
+        liability_size: PositiveDecimal,
+        collateral_size: PositiveDecimal,
+        liquidator_reward: PositiveDecimal,
+        protocol_reward: PositiveDecimal,
+        execution_timestamp: UnixTimestampMicros,
+        liquidatee_balance_changes: Vec<(AssetId, Decimal)>,
+        liquidator_balance_changes: Vec<(AssetId, Decimal)>,
+    },
+    DegenVaultDepositReturnedV1 {
+        vault_address: Address,
+        user_address: Address,
+        amount: PositiveDecimal,
+        reason: DegenUnfilledReason,
+        execution_timestamp: UnixTimestampMicros,
+        account_credit: bool,
+    },
+    SpotBalanceUpdated {
+        user_address: Address,
+        asset_id: AssetId,
+        amount: Decimal,
+    },
 }
 
 impl<Address> Event<Address> {
     pub fn event_key(&self) -> &'static str {
         match self {
+            Self::SpotBalanceUpdated { .. } => "Exchange/SpotBalanceUpdated",
+            Self::TransferV1 { .. } => "Exchange/TransferV1",
+            Self::DepositVaultV1 { .. } => "Exchange/DepositVaultV1",
+            Self::ProcessWithdrawVaultV1 { .. } => "Exchange/ProcessWithdrawVaultV1",
+            Self::LiquidateBorrowLendLiabilityV1 { .. } => {
+                "Exchange/LiquidateBorrowLendLiabilityV1"
+            }
+            Self::DegenVaultDepositReturnedV1 { .. } => "Exchange/DegenVaultDepositReturnedV1",
+
+            Self::UpdateFundingRateV1 { .. } => "Exchange/UpdateFundingRateV1",
+            Self::AdminRemoveTradingCreditsV1 { .. } => "Exchange/AdminRemoveTradingCreditsV1",
+            Self::SocialDeleverageV1 { .. } => "Exchange/SocialDeleverageV1",
+            Self::PerpPaymentSettled { .. } => "Exchange/PerpPaymentSettled",
+            Self::PerpProfitSettled { .. } => "Exchange/PerpProfitSettled",
+            Self::PerpLedgerConfigured { .. } => "Exchange/PerpLedgerConfigured",
+            Self::UserMarginDiscountUpdated { .. } => "Exchange/UserMarginDiscountUpdated",
+            Self::AccountCommitted { .. } => "Exchange/AccountCommitted",
             Self::AccountStateV1(_) => "Exchange/AccountStateV1",
             Self::AccrueInterestOnBorrowLend { .. } => "Exchange/AccrueInterestOnBorrowLend",
             Self::ActivateTriggerOrder { .. } => "Exchange/ActivateTriggerOrder",

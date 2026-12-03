@@ -323,6 +323,8 @@ define_enum! {
         /// The deprecated USDC insurance fund. Protocol admin only, as a source: its whole balance
         /// goes to `to_address`'s wallet, whatever the amount.
         UsdcInsuranceFund = 6,
+        /// Credits held by a market's degen queue, outside the account's margin balances.
+        DegenQueue(MarketId) = 7,
     }
 }
 

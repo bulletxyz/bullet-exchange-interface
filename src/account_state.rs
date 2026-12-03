@@ -1,11 +1,8 @@
-//! Authoritative account images, one per account a transaction writes.
+//! Historical account-image wire types, retained for decoding stored ledger events.
 
 /// Version 1 of a position-bearing account's persisted state.
 ///
-/// Emitted once per account a transaction writes, after the transaction's
-/// other events, and reflects the account's state at the end of that
-/// transaction. Ordering and source identity come from the transaction
-/// envelope, not from this payload.
+/// No longer emitted. Ordering and source identity are carried by the transaction envelope.
 #[derive(
     borsh::BorshDeserialize,
     borsh::BorshSerialize,
