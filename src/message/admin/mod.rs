@@ -218,6 +218,22 @@ define_enum! {
             market_id: MarketId,
             status: DegenMarketStatus,
         } = 70,
+
+        /// Replace the deposit whitelist of a market's degen vault, whose leader holds no key.
+        /// Empty lets anyone deposit. An address off the list can neither deposit nor cancel a
+        /// queued withdrawal; withdrawing stays open to every holder.
+        SetDegenVaultDepositors {
+            market_id: MarketId,
+            depositors: Vec<Address>,
+        } = 71,
+
+        /// Queue all shares each of `depositors` holds in a market's degen vault for withdrawal,
+        /// ahead of the queue and past the lockup: the next run pays them at its NAV. An address
+        /// holding no shares is skipped.
+        RedeemDegenVaultDepositors {
+            market_id: MarketId,
+            depositors: Vec<Address>,
+        } = 72,
     }
 }
 
